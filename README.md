@@ -95,8 +95,24 @@ sudo chmod a+rw /dev/ttyUSB0
 
 - Windows, macOS, X11 — работает.
 - Wayland — зависит от композитора: некоторые композиторы (например, GNOME/Mutter)
-  не позволяют приложениям менять уровень окна. В таком случае запускайте
-  приложение через X11/XWayland или используйте возможности оконного менеджера.
+  не позволяют приложениям менять уровень окна.
+
+### Запуск на Linux с Wayland-сессией
+
+Если в системе установлен XWayland и задана переменная `DISPLAY`, программа
+автоматически запускается через X11-бэкенд. Это обходит известную проблему
+`glutin`/EGL на Wayland (`libEGL warning: did not find extension
+DRI_IMAGE_DRIVER` и паника `called Option::unwrap() on a None value`) и
+позволяет закреплять окно поверх других.
+
+При необходимости бэкенд можно выбрать явно:
+
+```bash
+SERIAL_MONITOR_BACKEND=x11 ./target/release/serial-monitor
+SERIAL_MONITOR_BACKEND=wayland ./target/release/serial-monitor
+```
+
+Если `DISPLAY` не задан, используется Wayland.
 
 ## Ограничения
 

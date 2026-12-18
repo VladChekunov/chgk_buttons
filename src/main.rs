@@ -32,8 +32,24 @@ const READ_BUFFER_SIZE: usize = 4096;
 const ZOOM_MIN: f32 = 0.2;
 const ZOOM_MAX: f32 = 5.0;
 
+#[cfg(target_os = "linux")]
+fn prefer_x11_for(override_backend: Option<&str>, display: Option<&str>) -> bool {
+    match override_backend {
+        Some("wayland") | Some("wayland-native") => false,
+        Some("x11") => true,
+        _ => display.is_some_and(|value| !value.is_empty()),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn prefer_x11_backend() -> bool {
+    let override_backend = std::env::var("SERIAL_MONITOR_BACKEND").ok();
+    let display = std::env::var("DISPLAY").ok();
+    prefer_x11_for(override_backend.as_deref(), display.as_deref())
+}
+
 fn main() -> eframe::Result {
-    let native_options = eframe::NativeOptions {
+    let mut native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("serial-monitor")
             .with_title(APP_TITLE)
@@ -41,6 +57,18 @@ fn main() -> eframe::Result {
             .with_min_inner_size([580.0, 380.0]),
         ..Default::default()
     };
+
+    // На Linux с Wayland-сессией по умолчанию выбираем X11/XWayland, если
+    // доступен DISPLAY. Иначе glutin/EGL на некоторых системах (например, с
+    // Mesa без DRI_IMAGE_DRIVER) падает с unwrap() при создании контекста.
+    // Принудительный выбор: SERIAL_MONITOR_BACKEND=x11|wayland.
+    #[cfg(target_os = "linux")]
+    if prefer_x11_backend() {
+        native_options.event_loop_builder = Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11 as _;
+            builder.with_x11();
+        }));
+    }
 
     eframe::run_native(
         APP_TITLE,
@@ -780,5 +808,17 @@ mod tests {
         assert_eq!(format_bytes(1023), "1023 Б");
         assert_eq!(format_bytes(1024), "1.0 КБ");
         assert_eq!(format_bytes(1024 * 1024), "1.00 МБ");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn prefers_x11_when_xwayland_display_is_available() {
+        assert!(prefer_x11_for(None, Some(":0")));
+        assert!(prefer_x11_for(None, Some(":1")));
+        assert!(!prefer_x11_for(None, None));
+        assert!(!prefer_x11_for(None, Some("")));
+        assert!(prefer_x11_for(Some("x11"), None));
+        assert!(!prefer_x11_for(Some("wayland"), Some(":0")));
+        assert!(!prefer_x11_for(Some("wayland-native"), Some(":0")));
     }
 }
