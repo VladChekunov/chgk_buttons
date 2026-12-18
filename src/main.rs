@@ -49,7 +49,7 @@ fn prefer_x11_backend() -> bool {
 }
 
 fn main() -> eframe::Result {
-    let mut native_options = eframe::NativeOptions {
+    let base_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("serial-monitor")
             .with_title(APP_TITLE)
@@ -63,12 +63,19 @@ fn main() -> eframe::Result {
     // Mesa без DRI_IMAGE_DRIVER) падает с unwrap() при создании контекста.
     // Принудительный выбор: SERIAL_MONITOR_BACKEND=x11|wayland.
     #[cfg(target_os = "linux")]
-    if prefer_x11_backend() {
-        native_options.event_loop_builder = Some(Box::new(|builder| {
-            use winit::platform::x11::EventLoopBuilderExtX11 as _;
-            builder.with_x11();
-        }));
-    }
+    let native_options = {
+        let mut options = base_options;
+        if prefer_x11_backend() {
+            options.event_loop_builder = Some(Box::new(|builder| {
+                use winit::platform::x11::EventLoopBuilderExtX11 as _;
+                builder.with_x11();
+            }));
+        }
+        options
+    };
+
+    #[cfg(not(target_os = "linux"))]
+    let native_options = base_options;
 
     eframe::run_native(
         APP_TITLE,
