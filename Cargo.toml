@@ -1,0 +1,15 @@
+[package]
+name = "serial-monitor"
+version = "0.1.0"
+edition = "2024"
+description = "Кроссплатформенный монитор Serial Port (USB) с масштабированием текста и закреплением окна поверх других"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.35.0", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+serialport = { version = "4.10.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
